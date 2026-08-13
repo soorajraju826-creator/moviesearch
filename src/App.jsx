@@ -1,99 +1,140 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 
 const API_KEY = "f28eabc0";
 
 function App() {
-  const [search, setSearch] = useState("");
-  const [movie, setMovie] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [searchText, setSearchText] = useState("");
+  const [movies, setMovies] = useState([]);
+  const [selectedMovie, setSelectedMovie] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const searchMovie = async () => {
-    if (search.trim() === "") {
+  const searchMovies = async (event) => {
+    event.preventDefault();
+
+    if (searchText.trim() === "") {
       return;
     }
 
     setLoading(true);
-    setMovie(null);
     setError("");
+    setMovies([]);
+    setSelectedMovie(null);
 
     try {
       const response = await fetch(
         `https://www.omdbapi.com/?s=${encodeURIComponent(
-          search
+          searchText
         )}&apikey=${API_KEY}`
       );
 
       const data = await response.json();
 
-      console.log("Search API:", data);
-
-      if (data.Response === "False") {
-        setError("Movie not found");
-        setLoading(false);
-        return;
-      }
-
-      const imdbID = data.Search[0].imdbID;
-
-      const movieResponse = await fetch(
-        `https://www.omdbapi.com/?i=${imdbID}&apikey=${API_KEY}`
-      );
-
-      const movieData = await movieResponse.json();
-
-      console.log("Movie API:", movieData);
-
-      if (movieData.Response === "False") {
-        setError("Movie not found");
+      if (data.Response === "True") {
+        setMovies(data.Search);
       } else {
-        setMovie(movieData);
+        setError("Movie not found");
       }
     } catch (error) {
-      console.log("Error:", error);
-      setError("Something went wrong");
+      setError("Something went wrong. Please try again.");
     }
 
     setLoading(false);
   };
 
+  useEffect(() => {
+    if (!selectedMovie) {
+      return;
+    }
+
+    const getMovieDetails = async () => {
+      try {
+        const response = await fetch(
+          `https://www.omdbapi.com/?i=${selectedMovie.imdbID}&apikey=${API_KEY}`
+        );
+
+        const data = await response.json();
+
+        if (data.Response === "True") {
+          setSelectedMovie(data);
+        }
+      } catch (error) {
+        setError("Unable to load movie details.");
+      }
+    };
+
+    getMovieDetails();
+  }, [selectedMovie?.imdbID]);
+
   return (
     <div className="app">
       <h1>🎬 Movie Search App</h1>
 
-      <div className="search-box">
+      <form onSubmit={searchMovies} className="search-box">
         <input
           type="text"
-          placeholder="Enter movie name"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search movie title..."
+          value={searchText}
+          onChange={(event) => setSearchText(event.target.value)}
         />
 
-        <button onClick={searchMovie}>Search</button>
-      </div>
+        <button type="submit">Search</button>
+      </form>
 
-      {loading && <h2>Searching...</h2>}
+      {loading && <p className="message">Searching...</p>}
 
-      {error && <h2>{error}</h2>}
+      {error && <p className="error">{error}</p>}
 
-      {movie && !loading && (
-        <div className="movie-card">
-          <img src={movie.Poster} alt={movie.Title} />
+      {movies.length > 0 && (
+        <div className="movie-results">
+          {movies.map((movie) => (
+            <div
+              className="movie-card"
+              key={movie.imdbID}
+              onClick={() => setSelectedMovie(movie)}
+            >
+              <img
+                src={
+                  movie.Poster !== "N/A"
+                    ? movie.Poster
+                    : "https://via.placeholder.com/300x450?text=No+Poster"
+                }
+                alt={movie.Title}
+              />
 
-          <div className="movie-info">
-            <h2>{movie.Title}</h2>
+              <h3>{movie.Title}</h3>
+              <p>{movie.Year}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {selectedMovie && selectedMovie.Plot && (
+        <div className="movie-details">
+          <img
+            className="poster"
+            src={
+              selectedMovie.Poster !== "N/A"
+                ? selectedMovie.Poster
+                : "https://via.placeholder.com/300x450?text=No+Poster"
+            }
+            alt={selectedMovie.Title}
+          />
+
+          <div className="details">
+            <h2>{selectedMovie.Title}</h2>
 
             <p>
-              <strong>Release Year:</strong> {movie.Year}
+              <strong>Release Year:</strong> {selectedMovie.Year}
             </p>
 
             <p>
-              <strong>Rating:</strong> ⭐ {movie.imdbRating}
+              <strong>Rating:</strong> ⭐ {selectedMovie.imdbRating}
             </p>
 
             <p>
-              <strong>Plot:</strong> {movie.Plot}
+              <strong>Plot:</strong> {selectedMovie.Plot}
             </p>
           </div>
         </div>
